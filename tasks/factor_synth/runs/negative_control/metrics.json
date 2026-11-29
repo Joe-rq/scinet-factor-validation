@@ -1,0 +1,161 @@
+{
+  "task": "factor_synth",
+  "prereg_digest": "4654138397c5814a288ecf2c376046c0c604d67aaaf17e544414303ad00c24ef",
+  "split_day": 600,
+  "sealed_period": "days 600-999 (400 days)",
+  "in_sample_period": "days 0-599",
+  "expression": "rank(f_29)",
+  "combined_score": 1.4626875499170477,
+  "sealed_sharpe": 1.4626875499170477,
+  "outcome": "no_value",
+  "verdict": "fail",
+  "correct": false,
+  "candidate": {
+    "expression": "rank(f_29)",
+    "metrics": {
+      "sharpe": 1.4626875499170477,
+      "fitness": 0.667989591252552,
+      "turnover": 0.5807167268865107,
+      "returns": 0.12111574265813962,
+      "mean_pnl": 0.000480618026421189,
+      "sharpe_insample": -0.7563219694802714,
+      "fitness_insample": -0.2394326162185263,
+      "turnover_insample": 0.5993794125534134,
+      "returns_insample": -0.060069637613520036,
+      "mean_pnl_insample": -0.0002383715778314287,
+      "sharpe_sealed": 1.4626875499170477,
+      "fitness_sealed": 0.667989591252552,
+      "turnover_sealed": 0.5807167268865107,
+      "returns_sealed": 0.12111574265813962,
+      "mean_pnl_sealed": 0.000480618026421189,
+      "combined_score": 1.4626875499170477,
+      "split_day": 600.0
+    },
+    "gate_results": [
+      {
+        "gate": "sharpe_floor",
+        "value": 1.4626875499170477,
+        "status": "fail"
+      },
+      {
+        "gate": "fitness_floor",
+        "value": 0.667989591252552,
+        "status": "fail"
+      },
+      {
+        "gate": "turnover_cap",
+        "value": 0.5807167268865107,
+        "status": "pass"
+      },
+      {
+        "gate": "direction",
+        "value": 0.000480618026421189,
+        "status": "pass"
+      }
+    ],
+    "verdict": "fail",
+    "outcome": "no_value",
+    "rationale": "value gate failed: sharpe_floor: 1.4627 violates sharpe >= 2; fitness_floor: 0.6680 violates fitness >= 2; turnover_cap: 0.5807 ok turnover <= 0.8; direction: 0.0005 ok mean_pnl > 0"
+  },
+  "controls": {
+    "negative_control": {
+      "expression": "rank(f_29)",
+      "metrics": {
+        "sharpe": 1.4626875499170477,
+        "fitness": 0.667989591252552,
+        "turnover": 0.5807167268865107,
+        "returns": 0.12111574265813962,
+        "mean_pnl": 0.000480618026421189,
+        "sharpe_insample": -0.7563219694802714,
+        "fitness_insample": -0.2394326162185263,
+        "turnover_insample": 0.5993794125534134,
+        "returns_insample": -0.060069637613520036,
+        "mean_pnl_insample": -0.0002383715778314287,
+        "sharpe_sealed": 1.4626875499170477,
+        "fitness_sealed": 0.667989591252552,
+        "turnover_sealed": 0.5807167268865107,
+        "returns_sealed": 0.12111574265813962,
+        "mean_pnl_sealed": 0.000480618026421189,
+        "combined_score": 1.4626875499170477,
+        "split_day": 600.0
+      },
+      "gate_results": [
+        {
+          "gate": "sharpe_floor",
+          "value": 1.4626875499170477,
+          "status": "fail"
+        },
+        {
+          "gate": "fitness_floor",
+          "value": 0.667989591252552,
+          "status": "fail"
+        },
+        {
+          "gate": "turnover_cap",
+          "value": 0.5807167268865107,
+          "status": "pass"
+        },
+        {
+          "gate": "direction",
+          "value": 0.000480618026421189,
+          "status": "pass"
+        }
+      ],
+      "verdict": "fail",
+      "outcome": "no_value",
+      "rationale": "value gate failed: sharpe_floor: 1.4627 violates sharpe >= 2; fitness_floor: 0.6680 violates fitness >= 2; turnover_cap: 0.5807 ok turnover <= 0.8; direction: 0.0005 ok mean_pnl > 0",
+      "expected_outcome": "no_value",
+      "control_passed": true
+    },
+    "zero_variance_control": {
+      "expression": "rank(f_28)",
+      "metrics": {
+        "sharpe": null,
+        "fitness": null,
+        "turnover": 0.0,
+        "returns": null,
+        "mean_pnl": null,
+        "sharpe_insample": null,
+        "fitness_insample": null,
+        "turnover_insample": 0.0,
+        "returns_insample": null,
+        "mean_pnl_insample": null,
+        "sharpe_sealed": null,
+        "fitness_sealed": null,
+        "turnover_sealed": 0.0,
+        "returns_sealed": null,
+        "mean_pnl_sealed": null,
+        "combined_score": null,
+        "split_day": 600.0
+      },
+      "gate_results": [
+        {
+          "gate": "sharpe_floor",
+          "value": null,
+          "status": "not_measured"
+        },
+        {
+          "gate": "fitness_floor",
+          "value": null,
+          "status": "not_measured"
+        },
+        {
+          "gate": "turnover_cap",
+          "value": 0.0,
+          "status": "pass"
+        },
+        {
+          "gate": "direction",
+          "value": null,
+          "status": "not_measured"
+        }
+      ],
+      "verdict": "not_measured",
+      "outcome": "operational_error",
+      "rationale": "not measured: sharpe_floor, fitness_floor, direction; sharpe_floor: not measured (sharpe >= 2); fitness_floor: not measured (fitness >= 2); turnover_cap: 0.0000 ok turnover <= 0.8; direction: not measured (mean_pnl > 0)",
+      "expected_outcome": "operational_error",
+      "control_passed": true
+    }
+  },
+  "controls_ok": true
+}

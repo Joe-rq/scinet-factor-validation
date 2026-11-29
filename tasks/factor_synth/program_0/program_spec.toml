@@ -1,0 +1,3 @@
+[program]
+code_root = "src"
+entrypoint = "program.py"

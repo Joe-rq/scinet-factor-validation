@@ -1,0 +1,175 @@
+diff --git a/src/afm_core/synthetic.py b/src/afm_core/synthetic.py
+index 7bea42e..e01d9d6 100644
+--- a/src/afm_core/synthetic.py
++++ b/src/afm_core/synthetic.py
+@@ -74,6 +74,11 @@ class SyntheticResult:
+     metrics: dict[str, float | None]
+     expression: str
+     observations: int
++    # Set only when simulate() was called with a split_day: the cut point
++    # and the per-period observation counts. None means "no split".
++    split_day: int | None = None
++    observations_insample: int | None = None
++    observations_sealed: int | None = None
+ 
+     def as_dict(self) -> dict[str, float | None]:
+         return dict(self.metrics)
+@@ -188,7 +193,31 @@ class SyntheticPlatform:
+ 
+     # -- simulation --------------------------------------------------------
+ 
+-    def simulate(self, expression: str) -> SyntheticResult:
++    def simulate(
++        self, expression: str, split_day: int | None = None
++    ) -> SyntheticResult:
++        """Simulate ``expression`` and return its metrics.
++
++        With ``split_day=None`` (default) this is the original behaviour:
++        metrics are computed over the whole run.
++
++        With ``split_day=N`` the PnL series is cut by *position day*:
++        days ``< N`` are in-sample, days ``>= N`` are sealed. The
++        top-level metric keys (``sharpe``, ``fitness``, ``turnover``,
++        ``returns``, ``mean_pnl``) then hold the **sealed** values, so a
++        gate evaluator fed with ``result.metrics`` scores the sealed
++        period by default. In-sample values are kept under ``*_insample``
++        keys, sealed values are duplicated under ``*_sealed`` keys, and
++        ``combined_score`` is the sealed Sharpe. ``split_day`` must lie
++        strictly between the warm-up end and the last day.
++
++        Two honesty notes. (1) Rank windows for sealed days only look
++        backwards, so the split introduces no lookahead. (2) The negative
++        control field was orthogonalized against the full-sample returns
++        when the world was built; that can only make the control harder
++        to falsely recognize, never easier, and it does not touch any
++        candidate's sealed PnL.
++        """
+         terms = parse_expression(expression)
+         unknown = sorted({name for _, name, _ in terms if name not in self._fields})
+         if unknown:
+@@ -207,59 +236,86 @@ class SyntheticPlatform:
+             position[day] = math.tanh(raw / self.config.position_scale)
+ 
+         start = window - 1
+-        pnl = [position[day] * self._returns[day + 1] for day in range(start, self.config.days - 1)]
+-        if len(pnl) < self.config.min_observations:
+-            return SyntheticResult(
+-                expression=expression,
+-                observations=len(pnl),
+-                metrics={
+-                    name: None for name in ("sharpe", "fitness", "turnover", "returns", "mean_pnl")
+-                },
+-            )
+-
+-        mean_pnl = fmean(pnl)
+-        variance = fmean((value - mean_pnl) ** 2 for value in pnl)
+-        std = math.sqrt(variance)
+-
++        pnl_days = list(range(start, self.config.days - 1))
++        pnl = [position[day] * self._returns[day + 1] for day in pnl_days]
+         steps = [
+             abs(position[day] - position[day - 1]) for day in range(start + 1, self.config.days)
+         ]
+-        turnover = fmean(steps) if steps else None
+ 
+-        if std == 0:
+-            # A zero-variance PnL series is a degenerate measurement, not a
+-            # negative result. Mark the statistics as not measured; turnover
+-            # itself is still a real observation.
++        if split_day is None:
+             return SyntheticResult(
+                 expression=expression,
+                 observations=len(pnl),
+-                metrics={
+-                    "sharpe": None,
+-                    "fitness": None,
+-                    "turnover": turnover,
+-                    "returns": None,
+-                    "mean_pnl": None,
+-                },
++                metrics=self._metrics_for(pnl, steps),
+             )
+ 
+-        annual_return = mean_pnl * 252.0
+-        sharpe = mean_pnl / std * math.sqrt(252.0)
+-        if turnover is None:
+-            fitness = None
+-        else:
+-            fitness = sharpe * math.sqrt(abs(annual_return) / max(turnover, 0.125))
+-
++        if not (start < split_day < self.config.days - 1):
++            raise ValueError(
++                f"split_day must lie strictly between {start} and "
++                f"{self.config.days - 1}, got {split_day}"
++            )
++        cut = split_day - start  # pnl index where the sealed period starts
++        pnl_in, pnl_sealed = pnl[:cut], pnl[cut:]
++        # A turnover step belongs to the period its later day falls in.
++        steps_in = steps[: cut - 1] if cut >= 1 else []
++        steps_sealed = steps[cut - 1 :]
++        metrics_in = self._metrics_for(pnl_in, steps_in)
++        metrics_sealed = self._metrics_for(pnl_sealed, steps_sealed)
++        metrics: dict[str, float | None] = dict(metrics_sealed)
++        for name, value in metrics_in.items():
++            metrics[f"{name}_insample"] = value
++        for name, value in metrics_sealed.items():
++            metrics[f"{name}_sealed"] = value
++        metrics["combined_score"] = metrics_sealed["sharpe"]
++        metrics["split_day"] = float(split_day)
+         return SyntheticResult(
+             expression=expression,
+             observations=len(pnl),
+-            metrics={
+-                "sharpe": sharpe,
+-                "fitness": fitness,
++            metrics=metrics,
++            split_day=split_day,
++            observations_insample=len(pnl_in),
++            observations_sealed=len(pnl_sealed),
++        )
++
++    def _metrics_for(
++        self, pnl: list[float], turnover_steps: list[float]
++    ) -> dict[str, float | None]:
++        """Sharpe / fitness / turnover / returns / mean_pnl for one PnL slice.
++
++        A slice with too few observations, or a zero-variance PnL series,
++        is a degenerate measurement, not a negative result: the statistics
++        are returned as None (not measured) and turnover, when observable,
++        is still reported.
++        """
++        names = ("sharpe", "fitness", "turnover", "returns", "mean_pnl")
++        turnover = fmean(turnover_steps) if turnover_steps else None
++        if len(pnl) < self.config.min_observations:
++            return {name: None for name in names} | {"turnover": turnover}
++        mean_pnl = fmean(pnl)
++        variance = fmean((value - mean_pnl) ** 2 for value in pnl)
++        std = math.sqrt(variance)
++        if std == 0:
++            return {
++                "sharpe": None,
++                "fitness": None,
+                 "turnover": turnover,
+-                "returns": annual_return,
+-                "mean_pnl": mean_pnl,
+-            },
++                "returns": None,
++                "mean_pnl": None,
++            }
++        annual_return = mean_pnl * 252.0
++        sharpe = mean_pnl / std * math.sqrt(252.0)
++        fitness = (
++            None
++            if turnover is None
++            else sharpe * math.sqrt(abs(annual_return) / max(turnover, 0.125))
+         )
++        return {
++            "sharpe": sharpe,
++            "fitness": fitness,
++            "turnover": turnover,
++            "returns": annual_return,
++            "mean_pnl": mean_pnl,
++        }
+ 
+     def _rolling_rank(self, values: list[float], window: int) -> list[float]:
+         """Rolling percentile in [-1, 1]; warm-up positions stay at zero."""

@@ -1,0 +1,2 @@
+# Zero runtime dependencies (Python 3.11+ standard library only).
+# The evaluator imports afm_core from the local ai-factor-lab clone.
