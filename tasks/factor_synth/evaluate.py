@@ -36,12 +36,38 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent.parent / "ai-factor-lab" / "src"))
+
+
+def _backend_src() -> Path:
+    """Locate the ai-factor-lab backend (afm_core).
+
+    The evaluator is staged by the AI-Scientist harness into an experiment
+    directory away from the task dir, so the in-place relative path
+    (``../../ai-factor-lab`` from this file) only works when run from the
+    task dir itself. The harness always sets TASK_SOURCE_DIR to the task
+    dir (evaluate_program allowlists it), and ai-factor-lab is a sibling
+    of the task dir's parent, so that resolves the staged case. First
+    candidate with an afm_core directory wins.
+    """
+    candidates = [HERE.parent.parent / "ai-factor-lab" / "src"]
+    task_source = os.environ.get("TASK_SOURCE_DIR")
+    if task_source:
+        candidates.append(
+            Path(task_source).expanduser().parent.parent / "ai-factor-lab" / "src"
+        )
+    for cand in candidates:
+        if (cand / "afm_core").is_dir():
+            return cand
+    return candidates[0]
+
+
+sys.path.insert(0, str(_backend_src()))
 
 from afm_core.classify import classify  # noqa: E402
 from afm_core.gates import evaluate as evaluate_gates  # noqa: E402
