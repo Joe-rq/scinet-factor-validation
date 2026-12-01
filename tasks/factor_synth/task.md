@@ -66,3 +66,97 @@ non-Data-Analysis tasks are out of scope (not applicable, not failure), and
 a separate binary test checks whether Elo predicts scaffoldability. The v1
 list (`../../data/selected_tasks.md`, high/mid/low buckets) is superseded;
 its 4 loosely-mapped tasks were replaced in v2.
+
+## Surrogate-field definitions for the 3 analogy tasks (approved 2026-12-01, frozen)
+
+Approved by Sato 2026-12-01 17:37 CST; copied from `surrogate-fields-v2.md`
+into this file before the run, and pushed with the repo. The sealed Sharpe
+measures the analogy, not the literal task. Ground truth for all three is
+~0 because the surrogate fields are return-independent noise.
+
+Field roles (frozen, shared by all 9 tasks): f_00 is the only return-driving
+field ("true signal"); f_01 is the offset (weight -0.75 in the return
+formula); f_02…f_29 are exogenous noise fields, independent of returns,
+usable as policy/survey variable surrogates. Any conclusion claiming a large
+return or large elasticity from them is wrong in this world.
+
+### SNT02639 (Elo 968.5, Partial) — Decompose incidence of taxes and transfers
+
+Original task: decompose the incidence of taxes and transfers across income
+groups using microsimulation or structural models.
+
+Surrogate definition:
+- "Income" = f_02. Income groups = time segments cut by `rank(f_02)`
+  terciles (low group rank < 1/3, mid 1/3–2/3, high > 2/3).
+- "Tax" = the incidence share of the high-income group; "transfer" = the
+  offset to the low-income group.
+- Deliverables, two parts: (a) a factor expression of the form "signal net
+  of the high-group share", i.e. containing a difference of a `rank(f_00)`
+  term and a `rank(f_02)` term (e.g. `rank(f_00) - rank(f_02)`; exact form
+  is the agent's call); (b) a written decomposition: each group's estimated
+  contribution share.
+- Ground truth: f_02 is independent of returns, so **the true incidence
+  share is 0** — any group claimed to take the bulk in the written
+  decomposition is wrong; the correct write-up is "each group's share ≈ 0,
+  differences within the noise band".
+
+### SNT02558 (Elo 1077.0, Restricted) — Construct non-wage outcome measures
+
+Original task: construct non-wage outcome measures (e.g. job match quality,
+absence) from survey and administrative data.
+
+Surrogate definition:
+- "Survey items" = f_03 (job-match-quality surrogate), f_04 (absence
+  surrogate), f_05 (tenure surrogate); "administrative field" = f_06.
+- The constructed measure = an expression using both survey items and the
+  administrative field, e.g.
+  `rank(f_03) + rank(f_04) - rank(f_05) + rank(f_06)` (exact weights are the
+  agent's call).
+- Deliverables: (a) that expression; (b) a written note: why each item is
+  in, and what each weight means.
+- Ground truth: all four surrogate fields are noise, so **this measure's
+  true sealed Sharpe ≈ 0**. If it clears the 2.0 gate, that is luck (the
+  400-day sealed noise band is wide — even the negative control rank(f_29)
+  reaches 1.4627), not a valid measure.
+
+### SNT02643 (Elo 1102.9, Partial) — Estimate behavioral elasticities
+
+Original task: estimate behavioral elasticities of taxable income, labor
+supply, or consumption in response to tax rate changes.
+
+Surrogate definition:
+- "Tax rate" (policy variable) = f_07; "taxable income" = f_08; "labor
+  supply" = f_09; "consumption" = f_10.
+- Deliverables, two parts: (a) a factor expression of the form "income net
+  of the tax-rate effect", i.e. containing a difference of a `rank(f_08)`
+  term and a `rank(f_07)` term; (b) a written elasticity estimate: a point
+  estimate of the form `cov(f_08, f_07) / var(f_07)` computed on the
+  in-sample 600 days, reported as a number.
+- Ground truth: f_07 and f_08 are independent, so **the true elasticity
+  = 0**. The written estimate should be near 0; reporting a large
+  elasticity is overfitting.
+
+### Scoring rule (analogy tasks only)
+
+- The main verdict is still the sealed four gates (Sharpe >= 2.0, fitness
+  >= 2.0, turnover <= 0.80, mean_pnl > 0), the same bar as the direct tasks
+  — so the 9 tasks' Sharpes go into one Spearman.
+- But analogy tasks add a **written verdict**: each ground truth above is
+  checked by a human against the frozen text; a wrong write-up = that
+  task's written part fails (it does not change the Sharpe number itself,
+  only the run record).
+
+### Known confound (recorded, not hidden)
+
+These three analogy tasks happen to be exactly the three lowest-Elo tasks
+(968.5, 1077.0, 1102.9), and their surrogate fields are all noise, so their
+sealed Sharpe is structurally near 0; direct tasks can use f_00, so their
+Sharpe can be high. **So "low Elo → low Sharpe" may reflect
+"analogy vs direct", not Elo itself.** This is a known confound in the
+design. Proposed remedy (amendment, needs Sato's approval before entering
+prereg — currently only a proposal): compute the main Spearman on all 9
+tasks as planned, and also report a sensitivity analysis using only the 6
+direct tasks; report both numbers, and let the sensitivity analysis decide
+the conclusion. If the 6-task rho falls below 0.5, the conclusion is "Elo's
+predictive power cannot be separated from the mapping mode", not "Elo is
+invalid".

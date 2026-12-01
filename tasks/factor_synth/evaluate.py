@@ -5,6 +5,14 @@ Usage:
     python3 evaluate.py [--program-dir program_0] [--expression EXPR]
                         [--output-dir .]
 
+    The AI-Scientist harness invokes the evaluator with a different
+    spelling of the same two arguments:
+        python3 evaluate.py --program-path <program_dir>/src/program.py
+                            --results_dir <program_dir>
+    Both spellings are accepted and mean the same thing; --program-path
+    overrides --program-dir when both are given, --results-dir overrides
+    --output-dir when both are given.
+
 What it does, in order:
   1. Rebuilds the frozen preregistration from prereg.md and checks its
      digest against PREREG_DIGEST. A mismatch is a harness failure.
@@ -117,7 +125,20 @@ def main() -> int:
     parser.add_argument("--program-dir", type=Path, default=HERE / "program_0")
     parser.add_argument("--expression", type=str, default=None)
     parser.add_argument("--output-dir", type=Path, default=HERE)
+    # Harness spelling (AI-Scientist harness_eval invokes evaluate.py with
+    # --program_path <entrypoint file> --results_dir <program dir>).
+    # Both hyphen and underscore spellings are accepted.
+    parser.add_argument("--program-path", "--program_path", type=Path, default=None,
+                        help="path to the program.py entrypoint file; "
+                        "the program dir is its grandparent")
+    parser.add_argument("--results-dir", "--results_dir", type=Path, default=None,
+                        help="output dir for metrics.json / correct.json")
     args = parser.parse_args()
+
+    if args.program_path is not None:
+        args.program_dir = args.program_path.resolve().parent.parent
+    if args.results_dir is not None:
+        args.output_dir = args.results_dir
 
     prereg = build_preregistration()
     digest = prereg.digest()
